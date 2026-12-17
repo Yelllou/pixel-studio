@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixel Studio — пиксельный редактор онлайн бесплатно</title>
+  <meta name="description" content="Рисуй пикселями прямо в браузере: сетка 16×16, палитра цветов, ластик, заливка и экспорт PNG. Бесплатно, без регистрации.">
+  <meta name="keywords" content="пиксельный редактор, pixel art, рисовать пикселями онлайн, редактор пикселей, pixel editor">
+  <meta property="og:title" content="Pixel Studio — пиксельный редактор онлайн">
+  <meta property="og:description" content="Простой пиксельный редактор в браузере. Рисуй, заливай, экспортируй PNG.">
+  <meta property="og:type" content="website">
+  <meta name="robots" content="index, follow">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dom-to-image/2.6.0/dom-to-image.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f1020;
+      --bg-soft: #181a30;
+      --accent: #7c5cff;
+      --accent-2: #00e0c6;
+      --text: #f2f3ff;
+      --muted: #a0a3c2;
+      --cell-bg: #ffffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* ---------- Фиксированное меню (SEO) ---------- */
+    .topnav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(15,16,32,.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+    }
+    .topnav a { color: var(--text); text-decoration: none; font-weight: 600; }
+    .topnav a:hover { color: var(--accent-2); }
+
+    /* ---------- Кнопки ---------- */
+    .btn {
+      display: inline-block;
+      padding: 12px 22px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--text);
+      background: transparent;
+      transition: transform .15s ease, box-shadow .15s ease, background .2s ease;
+    }
+    .btn--primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0f1020;
+      box-shadow: 0 6px 20px rgba(124, 92, 255, .35);
+    }
+    .btn--primary:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 10px 28px rgba(0, 224, 198, .45);
+    }
+    .btn--primary:active { transform: translateY(0) scale(.98); }
+
+    .btn--ghost {
+      border: 1px solid rgba(255,255,255,.2);
+      background: rgba(255,255,255,.04);
+    }
+    .btn--ghost:hover { background: rgba(255,255,255,.12); }
+    .btn--ghost.is-active {
+      border-color: var(--accent-2);
+      background: rgba(0,224,198,.15);
+    }
+
+    /* ---------- Обложка ---------- */
+    .cover {
+      height: 100vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(124,92,255,.25), transparent 45%),
+        radial-gradient(circle at 80% 70%, rgba(0,224,198,.18), transparent 45%),
+        var(--bg);
+      overflow: hidden;
+    }
+    .cover__inner {
+      text-align: center;
+      max-width: 760px;
+      padding: 0 24px;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 28px;
+    }
+    .logo__pixel {
+      width: 22px; height: 22px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-radius: 4px;
+      box-shadow: 0 0 18px rgba(124,92,255,.8);
+      transition: transform .5s ease;
+      transform-style: preserve-3d;
+    }
+    .logo:hover .logo__pixel {
+      transform: rotateY(180deg) rotateX(20deg);
+    }
+    .logo__text b { color: var(--accent-2); }
+
+    .cover__title {
+      font-size: clamp(32px, 6vw, 56px);
+      line-height: 1.1;
+      margin-bottom: 20px;
+      background: linear-gradient(90deg, #fff, #b9b4ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .cover__desc {
+      color: var(--muted);
+      font-size: 18px;
+      margin-bottom: 34px;
+    }
+    .cover__scroll {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--muted);
+      animation: bounce 1.8s infinite;
+    }
+    @keyframes bounce {
+      0%,100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, 10px); }
+    }
+
+    /* ---------- Общие заголовки ---------- */
+    .section-title {
+      text-align: center;
+      font-size: clamp(26px, 4vw, 38px);
+      margin-bottom: 36px;
+    }
+
+    /* ---------- Раздел информации ---------- */
+    .info {
+      padding: 90px 24px;
+      background: var(--bg-soft);
+    }
+    .info__grid {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 22px;
+    }
+    .card {
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 16px;
+      padding: 26px;
+      transition: transform .4s ease, border-color .25s ease, box-shadow .25s ease;
+      transform-style: preserve-3d;
+      perspective: 800px;
+    }
+    .card:hover {
+      transform: rotateY(12deg) rotateX(6deg) translateY(-6px);
+      border-color: var(--accent-2);
+      box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+    .card__icon { font-size: 28px; margin-bottom: 12px; }
+    .card h3 { margin-bottom: 8px; font-size: 18px; }
+    .card p { color: var(--muted); font-size: 15px; }
+
+    /* ---------- Редактор ---------- */
+    .editor {
+      padding: 90px 24px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .editor__toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .palette {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      width: 34px; height: 34px;
+      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,.25);
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.is-active {
+      border-color: var(--accent-2);
+      transform: scale(1.15);
+      box-shadow: 0 0 12px rgba(0,224,198,.7);
+    }
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .canvas-wrap {
+      display: flex;
+      justify-content: center;
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .grid {
+      display: grid;
+      gap: 1px;
+      background: #2a2c4a;
+      border: 1px solid #2a2c4a;
+      border-radius: 6px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+    .cell {
+      background: var(--cell-bg);
+      transition: background .1s linear;
+    }
+    .cell:hover { outline: 1px solid rgba(124,92,255,.6); }
+
+    .preview {
+      margin-top: 28px;
+      display: flex;
+      justify-content: center;
+    }
+    .preview img {
+      max-width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.15);
+    }
+
+    /* ---------- Подвал ---------- */
+    .footer {
+      background: #0a0b18;
+      padding: 60px 24px 20px;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .footer__inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 32px;
+    }
+    .footer__col h4 { margin-bottom: 14px; font-size: 15px; color: var(--accent-2); }
+    .footer__col ul { list-style: none; }
+    .footer__col li { margin-bottom: 8px; }
+    .footer__col a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color .2s ease;
+    }
+    .footer__col a:hover { color: var(--text); }
+    .footer__note { color: var(--muted); font-size: 14px; margin-top: 12px; }
+    .logo--small { font-size: 18px; margin-bottom: 0; }
+    .footer__bottom {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255,255,255,.06);
+    }
+
+    /* ---------- Адаптивность ---------- */
+    @media (max-width: 768px) {
+      .cover__title { font-size: 32px; }
+      .cover__desc { font-size: 16px; }
+      .info { padding: 60px 16px; }
+      .editor { padding: 60px 16px; }
+      .editor__toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .palette { justify-content: center; }
+      .tools { justify-content: center; }
+      .actions { display: flex; justify-content: center; }
+      .swatch { width: 30px; height: 30px; }
+      .footer__inner { grid-template-columns: 1fr; text-align: center; }
+      .topnav { gap: 12px; font-size: 14px; }
+    }
+
+    @media (max-width: 480px) {
+      .cover__title { font-size: 26px; }
+      .section-title { font-size: 22px; }
+      .grid {
+        transform: scale(0.8);
+        transform-origin: top center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Фиксированное меню -->
+  <nav class="topnav">
+    <a href="#cover">Главная</a>
+    <a href="#about">О редакторе</a>
+    <a href="#editor">Редактор</a>
+  </nav>
+
+  <!-- ============ ОБЛОЖКА ============ -->
+  <header class="cover" id="cover">
+    <div class="cover__inner">
+      <div class="logo">
+        <span class="logo__pixel"></span>
+        <span class="logo__text">Pixel<b>Studio</b></span>
+      </div>
+
+      <h1 class="cover__title">Рисуй пикселями прямо в браузере</h1>
+      <p class="cover__desc">
+        Простой пиксельный редактор: сетка, палитра из 9 цветов, ластик,
+        заливка и экспорт картинки. Ничего устанавливать не нужно.
+      </p>
+      <p style="max-width:720px; margin:0 auto 34px; color:var(--muted);">
+        Pixel Studio — это бесплатный пиксельный редактор онлайн. Рисуйте пиксель-арт
+        прямо в браузере: выбирайте цвет из палитры, используйте кисть, ластик и заливку,
+        сохраняйте рисунок в cookie и скачивайте PNG.
+      </p>
+
+      <a href="#editor" class="btn btn--primary" id="ctaBtn">
+        Перейти в редактор
+      </a>
+    </div>
+
+    <div class="cover__scroll">↓</div>
+  </header>
+
+  <!-- ============ РАЗДЕЛ С ИНФОРМАЦИЕЙ ============ -->
+  <section class="info" id="about">
+    <h2 class="section-title">Что умеет редактор</h2>
+    <div class="info__grid">
+      <article class="card">
+        <div class="card__icon">▦</div>
+        <h3>Пиксельная сетка</h3>
+        <p>Квадратные пиксели, которые всегда остаются квадратными при любом размере экрана.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">🎨</div>
+        <h3>Палитра</h3>
+        <p>9 цветов на выбор плюс фоновый цвет клетки по умолчанию — итого 10.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">✏️</div>
+        <h3>Рисование и ластик</h3>
+        <p>Кликай по пикселю или веди мышью с зажатой кнопкой. Ластик обнуляет клетку.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">🪣</div>
+        <h3>Заливка</h3>
+        <p>Заливай область одним цветом с плавной stagger-анимацией.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">💾</div>
+        <h3>Сохранение</h3>
+        <p>Рисунок хранится в cookie и не пропадает после перезагрузки страницы.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">⬇️</div>
+        <h3>Экспорт</h3>
+        <p>Скачай картинку в PNG одним нажатием кнопки.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ ВИДЕО-БЛОК (SEO) ============ -->
+  <section class="info">
+    <h2 class="section-title">Как это работает</h2>
+    <video controls width="100%" style="max-width:720px; display:block; margin:0 auto; border-radius:12px;">
+      <source src="demo.mp4" type="video/mp4">
+    </video>
+  </section>
+
+  <!-- ============ СТАТЬЯ (SEO) ============ -->
+  <section class="info">
+    <h2 class="section-title">Как рисовать пиксель-арт</h2>
+    <p style="max-width:720px; margin:0 auto; color:var(--muted);">
+      Пиксель-арт — это стиль цифрового рисования, при котором изображение создаётся
+      из отдельных пикселей. Начните с простых форм: круга, квадрата, сердца.
+      Используйте палитру из 9 цветов — это классическое ограничение для пиксель-арта.
+      Слой за слоем добавляйте детали: тени, блики, контуры. Сохраняйте работу в cookie,
+      чтобы не потерять прогресс. Экспортируйте результат в PNG и делитесь с друзьями.
+    </p>
+  </section>
+
+  <!-- ============ РЕДАКТОР ============ -->
+  <section class="editor" id="editor">
+    <h2 class="section-title">Редактор</h2>
+
+    <div class="editor__toolbar">
+      <div class="palette" id="palette"></div>
+
+      <div class="tools">
+        <button class="tool btn btn--ghost is-active" data-tool="paint" title="Кисть">✏️ Кисть</button>
+        <button class="tool btn btn--ghost" data-tool="eraser" title="Ластик">🧽 Ластик</button>
+        <button class="tool btn btn--ghost" data-tool="fill" title="Заливка">🪣 Заливка</button>
+        <button class="btn btn--ghost" id="clearBtn" title="Очистить">🗑 Очистить</button>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn--primary" id="downloadBtn">⬇️ Скачать PNG</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="preview" id="preview"></div>
+  </section>
+
+  <!-- ============ ПОДВАЛ ============ -->
+  <footer class="footer">
+    <div class="footer__inner">
+      <div class="footer__col">
+        <div class="logo logo--small">
+          <span class="logo__pixel"></span>
+          <span class="logo__text">Pixel<b>Studio</b></span>
+        </div>
+        <p class="footer__note">Учебный проект. Пиксельный редактор в браузере.</p>
+      </div>
+
+      <div class="footer__col">
+        <h4>Навигация</h4>
+        <ul>
+          <li><a href="#cover">Обложка</a></li>
+          <li><a href="#about">О редакторе</a></li>
+          <li><a href="#editor">Редактор</a></li>
+        </ul>
+      </div>
+
+      <div class="footer__col">
+        <h4>Контакты</h4>
+        <ul>
+          <li><a href="mailto:hello@pixelstudio.example">hello@pixelstudio.example</a></li>
+          <li><a href="#">GitHub</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer__bottom">© 2025 Pixel Studio. Все права защищены.</div>
+  </footer>
+
+  <script>
+    /* =========================================================
+       Pixel Studio — логика редактора
+       ========================================================= */
+
+    const GRID_SIZE = 16;
+    const CELL_SIZE = 28;
+    const DEFAULT_COLOR = '#ffffff';
+    const PALETTE = [
+      '#000000', '#ffffff', '#ff4d4d', '#ff9f1c', '#ffd60a',
+      '#2ec4b6', '#3a86ff', '#7c5cff', '#ff6fb5'
+    ];
+
+    let state = {
+      tool: 'paint',
+      color: '#000000',
+      grid: new Array(GRID_SIZE * GRID_SIZE).fill(DEFAULT_COLOR),
+      isDrawing: false,
+    };
+
+    const gridEl      = document.getElementById('grid');
+    const paletteEl   = document.getElementById('palette');
+    const previewEl   = document.getElementById('preview');
+    const clearBtn    = document.getElementById('clearBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const toolBtns    = document.querySelectorAll('.tool');
+
+    /* ---------- 1. Сетка ---------- */
+    function buildGrid() {
+      gridEl.style.gridTemplateColumns = `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`;
+      gridEl.style.gridAutoRows = `${CELL_SIZE}px`;
+
+      gridEl.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.style.background = state.grid[i];
+        frag.appendChild(cell);
+      }
+      gridEl.appendChild(frag);
+
+      gridEl.addEventListener('mousedown', onMouseDown);
+      gridEl.addEventListener('mouseover', onMouseOver);
+      document.addEventListener('mouseup', onMouseUp);
+      gridEl.addEventListener('click', onCellClick);
+    }
+
+    /* ---------- 2. Палитра ---------- */
+    function buildPalette() {
+      paletteEl.innerHTML = '';
+      PALETTE.forEach((color, idx) => {
+        const sw = document.createElement('button');
+        sw.className = 'swatch';
+        sw.style.background = color;
+        sw.dataset.color = color;
+        sw.title = color;
+        if (idx === 0) sw.classList.add('is-active');
+        sw.addEventListener('click', () => {
+          state.color = color;
+          document.querySelectorAll('.swatch').forEach(s => s.classList.remove('is-active'));
+          sw.classList.add('is-active');
+        });
+        paletteEl.appendChild(sw);
+      });
+      state.color = PALETTE[0];
+    }
+
+    /* ---------- 3. Инструменты ---------- */
+    function selectTool(tool) {
+      state.tool = tool;
+      toolBtns.forEach(b => b.classList.toggle('is-active', b.dataset.tool === tool));
+    }
+    toolBtns.forEach(btn => {
+      btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+    });
+
+    /* ---------- 4. Рисование ---------- */
+    function getCellFromEvent(e) {
+      return e.target.closest('.cell');
+    }
+
+    function paintCell(cell) {
+      const idx = Number(cell.dataset.index);
+      if (state.tool === 'eraser') {
+        state.grid[idx] = DEFAULT_COLOR;
+      } else if (state.tool === 'paint') {
+        state.grid[idx] = state.color;
+      }
+      cell.style.background = state.grid[idx];
+    }
+
+    function onMouseDown(e) {
+      if (state.tool === 'fill') return;
+      state.isDrawing = true;
+      const cell = getCellFromEvent(e);
+      if (cell) paintCell(cell);
+    }
+
+    function onMouseOver(e) {
+      if (!state.isDrawing || state.tool === 'fill') return;
+      const cell = getCellFromEvent(e);
+      if (cell) paintCell(cell);
+    }
+
+    function onMouseUp() {
+      if (state.isDrawing) {
+        state.isDrawing = false;
+        saveState();
+      }
+    }
+
+    function onCellClick(e) {
+      const cell = getCellFromEvent(e);
+      if (!cell) return;
+      if (state.tool === 'fill') {
+        floodFill(Number(cell.dataset.index), state.color);
+        saveState();
+      }
+    }
+
+    /* ---------- 5. Заливка + stagger ---------- */
+    function floodFill(startIdx, newColor) {
+      const targetColor = state.grid[startIdx];
+      if (targetColor === newColor) return;
+
+      const x0 = startIdx % GRID_SIZE;
+      const y0 = Math.floor(startIdx / GRID_SIZE);
+
+      const stack = [[x0, y0]];
+      const visited = new Set();
+      const filledIndices = [];
+
+      while (stack.length) {
+        const [x, y] = stack.pop();
+        if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) continue;
+        const idx = y * GRID_SIZE + x;
+        if (visited.has(idx)) continue;
+        if (state.grid[idx] !== targetColor) continue;
+
+        visited.add(idx);
+        state.grid[idx] = newColor;
+        filledIndices.push(idx);
+
+        stack.push([x + 1, y]);
+        stack.push([x - 1, y]);
+        stack.push([x, y + 1]);
+        stack.push([x, y - 1]);
+      }
+
+      const cells = gridEl.children;
+      filledIndices.forEach(idx => {
+        cells[idx].style.background = newColor;
+      });
+
+      if (window.anime && filledIndices.length) {
+        anime({
+          targets: filledIndices.map(i => cells[i]),
+          scale: [
+            { value: 0.4, duration: 0 },
+            { value: 1, duration: 260, easing: 'easeOutBack' }
+          ],
+          delay: anime.stagger(18),
+        });
+      }
+
+      saveState();
+    }
+
+    /* ---------- 6. Очистка ---------- */
+    clearBtn.addEventListener('click', () => {
+      state.grid.fill(DEFAULT_COLOR);
+      Array.from(gridEl.children).forEach(c => (c.style.background = DEFAULT_COLOR));
+      saveState();
+    });
+
+    /* ---------- 7. Cookie (эффективное кодирование) ---------- */
+    const COLOR_TO_CHAR = {};
+    PALETTE.forEach((c, i) => (COLOR_TO_CHAR[c.toLowerCase()] = i.toString(16)));
+    COLOR_TO_CHAR[DEFAULT_COLOR.toLowerCase()] = '0';
+
+    const CHAR_TO_COLOR = {};
+    Object.entries(COLOR_TO_CHAR).forEach(([color, ch]) => (CHAR_TO_COLOR[ch] = color));
+
+    function encodeGrid() {
+      return state.grid
+        .map(c => COLOR_TO_CHAR[c.toLowerCase()] ?? '0')
+        .join('');
+    }
+
+    function decodeGrid(str) {
+      if (!str || str.length !== GRID_SIZE * GRID_SIZE) return null;
+      return str.split('').map(ch => CHAR_TO_COLOR[ch] ?? DEFAULT_COLOR);
+    }
+
+    function saveState() {
+      const encoded = encodeGrid();
+      const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
+      document.cookie = `pixelGrid=${encoded}; expires=${expires}; path=/; SameSite=Lax`;
+    }
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+      return match ? decodeURIComponent(match[1]) : null;
+    }
+
+    function restoreFromCookie() {
+      const raw = getCookie('pixelGrid');
+      if (!raw) return;
+      const decoded = decodeGrid(raw);
+      if (decoded) state.grid = decoded;
+    }
+
+    /* ---------- 8. dom-to-image + скачивание ---------- */
+    downloadBtn.addEventListener('click', async () => {
+      try {
+        const dataUrl = await domtoimage.toPng(gridEl, {
+          bgcolor: DEFAULT_COLOR,
+          quality: 1,
+        });
+
+        previewEl.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = 'Экспортированный рисунок';
+        previewEl.appendChild(img);
+
+        downloadDataUrl(dataUrl, 'pixel-studio.png');
+      } catch (err) {
+        console.error('Ошибка экспорта:', err);
+        alert('Не удалось скачать изображение.');
+      }
+    });
+
+    function downloadDataUrl(dataUrl, filename) {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    /* ---------- 9. Инициализация ---------- */
+    function init() {
+      restoreFromCookie();
+      buildGrid();
+      buildPalette();
+      selectTool('paint');
+    }
+
+    init();
+  </script>
+</body>
+</html>
